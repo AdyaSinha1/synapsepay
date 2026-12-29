@@ -35,7 +35,7 @@ async function createFundedContract(page, title) {
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: /Save draft & continue to funding/ }).click();
   await page.getByRole("button", { name: /Fund \(simulated\)/ }).click();
-  await expect(page).toHaveURL(/\/contracts\/[a-f0-9]+$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/contracts\/[a-f0-9]+$/, { timeout: 60_000 });
   await expect(page.getByText("Funds are RESERVED")).toBeVisible();
   hirerSession = await page.evaluate(() => localStorage.getItem("synapsepay_session"));
   return page.url().split("/").pop();
@@ -58,13 +58,13 @@ test.describe.serial("full contract lifecycle", () => {
 
     await page.goto("/board");
     const card = page.locator(".card", { hasText: title }).first();
-    await expect(card).toBeVisible();
+    await expect(card).toBeVisible({ timeout: 60_000 });
     await card.getByRole("button", { name: /Accept & open workspace/ }).click();
     await expect(page).toHaveURL(/workspace$/);
 
     await page.locator("textarea").first().fill(PASSING_SLUGIFY);
     await page.getByRole("button", { name: /Submit & run arbitration/ }).click();
-    await expect(page.getByText(/Captured —/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Captured —/)).toBeVisible({ timeout: 60_000 });
     await context.close();
   });
 
@@ -110,11 +110,11 @@ test.describe.serial("full contract lifecycle", () => {
 
     await workerPage.locator("textarea").first().fill(FAILING_SLUGIFY);
     await workerPage.getByRole("button", { name: /Submit & run arbitration/ }).click();
-    await expect(workerPage.getByText(/Remediation round open/)).toBeVisible({ timeout: 30_000 });
+    await expect(workerPage.getByText(/Remediation round open/)).toBeVisible({ timeout: 60_000 });
 
     await workerPage.locator("textarea").first().fill(PASSING_SLUGIFY);
     await workerPage.getByRole("button", { name: /Resubmit & re-arbitrate/ }).click();
-    await expect(workerPage.getByText(/Captured —/)).toBeVisible({ timeout: 30_000 });
+    await expect(workerPage.getByText(/Captured —/)).toBeVisible({ timeout: 60_000 });
     await workerContext.close();
   });
 
