@@ -1,0 +1,20 @@
+# Render's free tier spins the API down after ~15 minutes of inactivity, and a
+# cold start takes over a minute. Pinging /api/health every 10 minutes keeps the
+# instance warm so the dashboard never shows the "waking up" state.
+# Caveat: GitHub disables scheduled workflows after 60 days without repo
+# activity — push anything (or re-enable the workflow) if the pings stop.
+# Free on public repos; also triggerable manually via workflow_dispatch.
+
+name: Keep API awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /api/health
+        run: curl -fsS --max-time 150 https://synapsepay-api.onrender.com/api/health

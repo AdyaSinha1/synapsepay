@@ -73,8 +73,16 @@ worker in a second browser → Open Board → accept → submit → settled.
 
 ## Notes & caveats
 
-- Render's free tier **sleeps** after inactivity: the first request takes 30-60s
-  (the dashboard shows a "backend waking up" banner and retries).
+- Render's free tier **sleeps** after inactivity: the first request can take
+  1-2 minutes. Two countermeasures are in place:
+  - `.github/workflows/keep-alive.yml` pings `/api/health` every 10 minutes so
+    the instance stays warm (free on public repos). GitHub disables scheduled
+    workflows after 60 days without repo activity — push anything or re-enable
+    the workflow if pings stop. A paid Render plan (never sleeps) is the
+    permanent alternative.
+  - The dashboard auto-wakes the API and retries once on timeout/network
+    failures, so a cold start shows the "backend waking up" banner instead of
+    an error.
 - Without `DATABASE_URL`, storage is **ephemeral** — data resets on every redeploy
   (the app says so loudly in `/api/health` and via a dashboard banner).
 - With live sandbox credentials, a live `intent: AUTHORIZE` order normally requires

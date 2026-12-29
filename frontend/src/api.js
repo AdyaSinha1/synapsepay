@@ -5,16 +5,51 @@ export const API_BASE = import.meta.env.VITE_API_BASE ||
     ? "http://localhost:8000"
     : "https://synapsepay-api.onrender.com");
 
+// Free-tier hosts sleep when idle and a cold start takes over a minute, so a
+// failed request usually means the API is still booting. One shared health ping
+// wakes it (every concurrent caller awaits the same attempt), then we retry.
+const WAKE_TIMEOUT_MS = 150000;
+let wakePromise = null;
+
+function wakeUp() {
+  if (!wakePromise) {
+    wakePromise = fetch(`${API_BASE}/api/health`, { signal: AbortSignal.timeout(WAKE_TIMEOUT_MS) })
+      .catch(() => {})
+      .finally(() => {
+        setTimeout(() => {
+          wakePromise = null;
+        }, 15000);
+      });
+  }
+  return wakePromise;
+}
+
+function isColdStartFailure(e) {
+  return (
+    e &&
+    (e.name === "TimeoutError" || e.name === "AbortError" || e instanceof TypeError)
+  );
+}
+
 export async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   const timeoutMs = options.timeout ?? 4000;
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const send = () =>
+    fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  let res;
+  try {
+    res = await send();
+  } catch (e) {
+    if (!isColdStartFailure(e)) throw e;
+    await wakeUp();
+    res = await send();
+  }
   if (res.status === 401 && getToken() && typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
     setSession(null);
     window.location.assign("/login");
