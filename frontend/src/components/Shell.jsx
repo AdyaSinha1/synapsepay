@@ -1,12 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, X, XCircle } from "lucide-react";
 import Sidebar from "./Sidebar.jsx";
 import Topbar from "./Topbar.jsx";
 import { useApp } from "../context.jsx";
 import { getMetrics, getContracts, getHealth } from "../api.js";
 
 export default function Shell() {
+  const [showStorageBanner, setShowStorageBanner] = useState(true);
   const { health, everFailed, errorPanel, showError, toast } = useApp();
   const location = useLocation();
 
@@ -33,10 +34,19 @@ export default function Shell() {
             Retrying automatically every 12s; data appears the moment it answers.
           </div>
         )}
-        {health?.storage === "ephemeral" && (
-          <div className="border-b border-coral/40 bg-coral-100 px-5 py-2.5 text-center text-xs font-semibold text-coral-ink sm:px-8">
-            Storage is temporary on this deployment. Data resets on redeploy — set DATABASE_URL to a
-            managed Postgres for durable storage.
+        {health?.storage === "ephemeral" && showStorageBanner && (
+          <div className="flex items-center justify-between gap-3 border-b border-coral/40 bg-coral-100 px-5 py-2.5 text-xs font-semibold text-coral-ink sm:px-8">
+            <p className="flex-1 text-center">
+              Storage is temporary on this server — data may be wiped on restart.
+              Set DATABASE_URL to a managed Postgres for durable storage.
+            </p>
+            <button
+              onClick={() => setShowStorageBanner(false)}
+              className="shrink-0 rounded-lg px-2 py-1 text-coral-ink/70 hover:bg-coral-100 hover:text-coral-ink"
+              aria-label="Dismiss storage notice"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
         <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-8">
