@@ -3,6 +3,8 @@ disputes, prompt-injection wrapping, heuristic gating, sandbox reporting."""
 
 import pytest
 
+from app import config
+
 from app.arbiter import build_rubric_prompt, evaluate_deliverable, run_code_sandbox
 from app.agent_simulator import build_contract_from_scenario, build_deliverable
 from app.models import Deliverable, TaskContract
@@ -111,7 +113,7 @@ def test_terms_hash_locks_arbitration():
             CONTRACTS[contract.id].test_code = original_tests
 
 
-def test_dispute_freezes_arbitration_then_resolves():
+def test_dispute_freezes_arbitration_then_resolves(monkeypatch):
     from fastapi.testclient import TestClient
 
     from app.agent_simulator import CONTRACTS, ESCROWS
@@ -135,15 +137,17 @@ def test_dispute_freezes_arbitration_then_resolves():
             assert resp.status_code == 409
             assert "dispute" in resp.json()["detail"]
 
-            resolved = client.post(f"/api/maintenance/disputes/{contract.id}/resolve", json={"outcome": "proceed"})
-            assert resolved.status_code == 200
+            monkeypatch.setattr(config, "ADMIN_TOKEN", "test-admin")
+            resolved = client.post("/api/maintenance/disputes/{contract.id}/resolve".replace(
+                "{contract.id}", contract.id), json={"outcome": "proceed", "admin_token": "test-admin"})
+            assert resolved.status_code == 200, resolved.text
             assert contract.state == "SUBMITTED"
         finally:
             CONTRACTS.pop(contract.id, None)
             ESCROWS.pop(contract.id, None)
 
 
-def test_dispute_void_releases_hold():
+def test_dispute_void_releases_hold(monkeypatch):
     from fastapi.testclient import TestClient
 
     from app.agent_simulator import CONTRACTS, ESCROWS, paypal
@@ -160,7 +164,8 @@ def test_dispute_void_releases_hold():
         ESCROWS[contract.id] = escrow
         try:
             assert client.post(f"/api/contracts/{contract.id}/dispute", json={"reason": "r"}).status_code == 200
-            resolved = client.post(f"/api/maintenance/disputes/{contract.id}/resolve", json={"outcome": "void"})
+            monkeypatch.setattr(config, "ADMIN_TOKEN", "test-admin")
+            resolved = client.post(f"/api/maintenance/disputes/{contract.id}/resolve", json={"outcome": "void", "admin_token": "test-admin"})
             assert resolved.status_code == 200
             assert escrow.status == "VOIDED"
             assert contract.state == "VOIDED"

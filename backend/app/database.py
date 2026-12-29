@@ -18,7 +18,9 @@ class Base(DeclarativeBase):
 def _database_url() -> str:
     url = (config.DATABASE_URL or "").strip() or "sqlite:///./synapsepay.db"
     if url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+        url = url.replace("postgres://", "postgresql+psycopg://", 1)
+    elif url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
     return url
 
 

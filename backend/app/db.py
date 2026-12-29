@@ -47,11 +47,11 @@ def _session_factory():
 
 
 def init(path: str | None = None) -> bool:
-    """Bind the repository to the configured (or test-provided) database.
+    """Bind the repository to the configured database.
 
-    When DATABASE_URL points at a managed database (Postgres), Alembic runs
-    first so the schema is always migrated; create_all stays as a safety net
-    for fresh SQLite dev databases. A SQLite deployment also gets a small
+    Resolution order: an explicit `path` (tests, SQLite file) wins; otherwise
+    DATABASE_URL (Postgres, Alembic-migrated on startup); otherwise the local
+    SQLite file at DATABASE_PATH. A SQLite deployment also gets a small
     startup backup (last 3 copies) since its disk is ephemeral on redeploys.
     """
     global _engine, _sessionmaker
@@ -59,20 +59,32 @@ def init(path: str | None = None) -> bool:
         return False
     try:
         managed = bool((config.DATABASE_URL or "").strip())
-        url = _sqlite_url_from_path(path) if path else None
+        if path is not None:
+            url = _sqlite_url_from_path(path)
+        elif managed:
+            url = None  # make_engine resolves DATABASE_URL (psycopg driver)
+        else:
+            url = _sqlite_url_from_path(config.DATABASE_PATH)
         _engine = make_engine(url)
         _sessionmaker = _session_factory()
-        if managed and path is None:
-            _run_migrations(make_engine(None).url.render_as_string(hide_password=False))
+        if managed:
+            _run_migrations(make_engine(url).url.render_as_string(hide_password=False))
         Base.metadata.create_all(_engine)
-        if path is None and _is_sqlite(make_engine(url).url.render_as_string(hide_password=False)):
-            _backup_sqlite((config.DATABASE_PATH or "synapsepay.db"))
+        resolved = make_engine(url).url.render_as_string(hide_password=False)
+        if resolved.startswith("sqlite") and path is None:
+            _backup_sqlite(config.DATABASE_PATH or "synapsepay.db")
         # Rebind the shared session factory so every consumer (auth, routes)
         # talks to the same active database as this repository.
         database_module.engine = _engine
         database_module.SessionLocal = _sessionmaker
         return True
     except Exception:
+        import logging
+        import traceback
+
+        logging.getLogger("synapsepay.db").error(
+            "db init failed: %s", traceback.format_exc(limit=4)
+        )
         _engine = None
         _sessionmaker = None
         return False

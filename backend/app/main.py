@@ -69,7 +69,7 @@ if not config.DOCS_ENABLED:
 
 @asynccontextmanager
 async def lifespan(_app):
-    db_init(config.DATABASE_PATH)
+    db_init()
     restore = restore_from_disk()
     swept = await sweep_expired()
     if swept or restore.get("restored"):
@@ -768,7 +768,12 @@ async def dispute_contract(contract_id: str, req: DisputeRequest, user=Depends(r
 async def resolve_dispute(contract_id: str, req: DisputeResolveRequest, _user=Depends(require_user)) -> dict:
     import hmac as hmac_mod
 
-    if config.ADMIN_TOKEN and not hmac_mod.compare_digest(req.admin_token, config.ADMIN_TOKEN):
+    if not config.ADMIN_TOKEN:
+        raise HTTPException(
+            status_code=403,
+            detail="dispute resolution is disabled: ADMIN_TOKEN is not configured on this deployment",
+        )
+    if not hmac_mod.compare_digest(req.admin_token, config.ADMIN_TOKEN):
         raise HTTPException(status_code=403, detail="admin token required")
     contract = CONTRACTS.get(contract_id)
     if contract is None:
