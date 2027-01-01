@@ -79,19 +79,24 @@ export function AppProvider({ children }) {
 
   const refreshData = useCallback(async () => {
     try {
-      const [h, m, c, ob] = await Promise.all([
-        getHealth(), getMetrics(), getContracts(),
-        getOpenBoard().catch(() => []),
-      ]);
+      const h = await getHealth();
       setHealth(h);
-      setMetrics(m);
-      setContractsRaw(c);
-      setOpenBoard(Array.isArray(ob) ? ob : ob.contracts || []);
       setEverFailed(false);
     } catch {
       setHealth(null);
       setEverFailed(true);
+      return;
     }
+    // API is awake; logged-out visitors legitimately get 401s on user-scoped
+    // data, which must never masquerade as "backend down".
+    const [m, c, ob] = await Promise.allSettled([
+      getMetrics(), getContracts(), getOpenBoard(),
+    ]);
+    const settled = (r) => (r.status === "fulfilled" ? r.value : null);
+    setMetrics(settled(m));
+    setContractsRaw(settled(c));
+    const obVal = settled(ob);
+    setOpenBoard(Array.isArray(obVal) ? obVal : (obVal && obVal.contracts) || []);
   }, []);
 
   useEffect(() => {

@@ -123,3 +123,20 @@ def test_resolve_dispute_403_when_token_wrong(enforced_auth, monkeypatch):
         finally:
             CONTRACTS.pop(cid, None)
             ESCROWS.pop(cid, None)
+
+
+def test_anonymous_scenario_demo_is_public(enforced_auth, monkeypatch):
+    """The landing-page demo runs logged-out: scenario demos stay public under
+    REQUIRE_AUTH=true (rate-limited per IP), while contract re-runs stay 401."""
+    from app.main import app as fastapi_app
+    from fastapi.testclient import TestClient as TC
+
+    monkeypatch.setattr(config, "REQUIRE_AUTH", True)
+    monkeypatch.setattr(config, "RATE_LIMIT_DEMO_PER_MINUTE", 1000)  # other tests share this IP's bucket
+    with TC(fastapi_app) as client:
+        res = client.post("/api/contracts/execute-demo", json={"scenario_id": "A"})
+        assert res.status_code == 200, res.text
+        assert res.json().get("evaluation", {}).get("decision") in ("CAPTURE", "VOID")
+
+        denied = client.post("/api/contracts/execute-demo", json={"contract_id": "does-not-exist"})
+        assert denied.status_code == 401

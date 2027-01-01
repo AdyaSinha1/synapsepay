@@ -31,7 +31,7 @@ from .agent_simulator import (
     sweep_expired,
 )
 from .arbiter import evaluate_deliverable, run_code_sandbox
-from .auth import require_user, router as auth_router
+from .auth import demo_user, require_user, router as auth_router
 from .db import init as db_init
 from .db import enabled as db_enabled
 from .lifecycle import (
@@ -393,7 +393,7 @@ async def create_contract(req: ContractCreateRequest, user=Depends(require_user)
 
 
 @app.post("/api/contracts/execute-demo")
-async def execute_demo(req: ExecuteDemoRequest, request: Request, user=Depends(require_user)) -> dict:
+async def execute_demo(req: ExecuteDemoRequest, request: Request, user=Depends(demo_user)) -> dict:
     if user is not None:
         (request.scope.setdefault("state", {}))["authenticated"] = True
     try:

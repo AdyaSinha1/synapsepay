@@ -136,6 +136,20 @@ def require_user(authorization: str | None = Header(default=None), session: Sess
     return user
 
 
+def demo_user(authorization: str | None = Header(default=None), session: Session = Depends(get_db)):
+    """Auth guard for the public demo route: anonymous visitors may run the
+    labelled scenario demos (rate-limited per IP), a presented token must be
+    valid, and re-running an existing contract still requires an account —
+    enforced by the route itself when it needs `user`."""
+    token = _bearer_token(authorization)
+    if not token:
+        return None
+    user = authenticate_token(token, session)
+    if user is None:
+        raise HTTPException(status_code=401, detail="invalid or expired session token")
+    return user
+
+
 @router.post("/register", status_code=201)
 def register(req: RegisterRequest, request: Request, session: Session = Depends(get_db)) -> dict:
     username = req.username.strip()

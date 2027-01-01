@@ -16,13 +16,16 @@ export default function Landing() {
   const { running, runScenario, lastRun, user } = useApp();
   const navigate = useNavigate();
   const [demoState, setDemoState] = useState(null);
+  const [demoError, setDemoError] = useState(null);
 
   const runDemo = async () => {
     setDemoState("running");
+    setDemoError(null);
     try {
       const res = await runScenario("A");
       setDemoState(res.evaluation?.decision || null);
-    } catch {
+    } catch (e) {
+      setDemoError(String((e && e.message) || e || "unknown error"));
       setDemoState("error");
     }
   };
@@ -64,7 +67,11 @@ export default function Landing() {
           </p>
         )}
         {demoState === "error" && (
-          <p className="mt-3 text-xs text-coral">The API is waking up (free tier) — try again in a moment.</p>
+          <p className="mt-3 text-xs text-coral">
+            {/timeout|abort|failed to fetch|network/i.test(demoError || "")
+              ? "The API is waking up (free tier) — try again in a moment."
+              : `Demo failed: ${demoError}`}
+          </p>
         )}
       </section>
 
